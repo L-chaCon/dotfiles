@@ -121,4 +121,18 @@ vim.keymap.set("n", "<leader>cc", function()
 end, { desc = "Compile" })
 vim.keymap.set("n", "<leader>cC", "<cmd>Compile<cr>", { desc = "Recompile (last command)" })
 
+-- Run the nearest ./build.sh (searching up from the current file or oil folder)
+-- in its own folder, so relative paths in compiler errors resolve correctly
+vim.keymap.set("n", "<leader>cb", function()
+  local name = vim.api.nvim_buf_get_name(0)
+  local start = vim.bo.buftype == "" and name ~= "" and vim.fs.dirname(name) or M.dir()
+  local script = vim.fs.find("build.sh", { upward = true, path = start, type = "file" })[1]
+  if not script then
+    vim.notify("No build.sh found above " .. vim.fn.fnamemodify(start, ":~"), vim.log.levels.WARN)
+    return
+  end
+  vim.cmd("silent! wall")
+  M.run("./build.sh", vim.fs.dirname(script))
+end, { desc = "Build (./build.sh)" })
+
 return M

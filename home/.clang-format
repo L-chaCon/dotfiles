@@ -1,0 +1,68 @@
+# Default C/C++/Objective-C style (Casey Muratori / Handmade Hero) for any project
+# under ~ that has no .clang-format of its own. Used by clangd (Neovim format on
+# save) and the clang-format CLI.
+BasedOnStyle: LLVM
+
+# Braces on their own line (Allman), including after `case X:`.
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterCaseLabel: true
+  AfterClass: true
+  AfterControlStatement: Always
+  AfterEnum: true
+  AfterFunction: true
+  AfterNamespace: true
+  AfterObjCDeclaration: true
+  AfterStruct: true
+  AfterUnion: true
+  AfterExternBlock: true
+  BeforeCatch: true
+  BeforeElse: true
+  BeforeWhile: false
+  IndentBraces: false
+  SplitEmptyFunction: true
+  SplitEmptyRecord: true
+
+IndentWidth: 4
+ObjCBlockIndentWidth: 4
+UseTab: Never
+IndentCaseLabels: true
+IndentCaseBlocks: false
+
+# Return type on its own line for function definitions:
+#   internal void
+#   MacCreateMainMenu(void)
+BreakAfterReturnType: AllDefinitions
+
+# `if(x)`, `while(x)`, `switch(x)`, `Foo(x)`: no space before parentheses.
+SpaceBeforeParens: Never
+
+# `char *Name`, not `char* Name`.
+PointerAlignment: Right
+DerivePointerAlignment: false
+
+# Don't rewrap long lines or comments. Casey writes long lines on purpose.
+ColumnLimit: 0
+ReflowComments: false
+
+# Keep short `case X: Foo(); break;` on one line, but not short functions/ifs.
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+
+AlignTrailingComments: true
+AlignConsecutiveMacros: None
+AlignConsecutiveDeclarations: None
+AlignConsecutiveShortCaseStatements:
+  Enabled: true
+
+# Unity build: include order matters, never reorder.
+SortIncludes: Never
+IndentPPDirectives: None
+MaxEmptyLinesToKeep: 1
+---
+Language: Cpp
+---
+Language: ObjC

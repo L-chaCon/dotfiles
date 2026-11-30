@@ -82,6 +82,17 @@ autocmd("FileType", {
   end,
 })
 
+-- C-family: 4-space indent while editing, matching ~/.clang-format
+autocmd("FileType", {
+  group = augroup("c_indent"),
+  pattern = { "c", "cpp", "objc", "objcpp" },
+  callback = function()
+    vim.opt_local.shiftwidth = 4
+    vim.opt_local.tabstop = 4
+    vim.opt_local.softtabstop = 4
+  end,
+})
+
 -- Create missing parent directories on save
 autocmd("BufWritePre", {
   group = augroup("auto_create_dir"),

@@ -196,6 +196,12 @@ run = "move-node-to-workspace 3"
 if.app-id = 'com.chocoford.excalidraw'
 run = "move-node-to-workspace 4"
 
+# --- GAME DEV ---
+# Handmade game (plain binary, no bundle id). Also matches when launched via lldb.
+[[on-window-detected]]
+if.app-name-regex-substring = '^handmade$'
+run = "move-node-to-workspace 5"
+
 # --- NAV ---
 # Finder
 [[on-window-detected]]
