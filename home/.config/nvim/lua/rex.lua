@@ -1,7 +1,9 @@
 -- vim-tmux-navigator for Rex: Ctrl-h/j/k/l move between windows and, at nvim's edge,
 -- to the next Rex pane. Rex hands these keys to nvim (rex/navigator.lua). Replaces the
 -- plain <C-w> mappings in keymaps.lua, which still apply outside Rex.
-if not vim.env.REX_SESSION or vim.env.REX_SESSION == "" then
+-- Newer Rex sets REX_BLOCK in each pane (older builds set REX_SESSION)
+local function set(v) return v ~= nil and v ~= "" end
+if not set(vim.env.REX_BLOCK) and not set(vim.env.REX_SESSION) then
   return
 end
 
