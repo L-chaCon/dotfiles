@@ -140,7 +140,9 @@ __backup_stow_conflicts() {
 
 __restow_pkg() {
   local pkg="$1"
-  stow -D "${STOW_ARGS[@]}" "$pkg" >/dev/null 2>&1 || true
+  # No `stow -D` first: `stow -R` leaves correct links in place, while unlinking everything
+  # first let running apps that watch their config (herdr-app) see the file gone and write
+  # their defaults in its place.
   __backup_stow_conflicts "$pkg"
   stow -R "${STOW_ARGS[@]}" "$pkg" || {
     __err "stow $pkg/ failed"
@@ -182,6 +184,23 @@ __install_packages() {
   if [[ -f "$PACKAGES_DIR/Brewfile.work" ]] && __confirm "Install work packages?" "n"; then
     brew bundle --file="$PACKAGES_DIR/Brewfile.work" --no-lock ||
       __warn "Some work packages failed"
+  fi
+}
+
+# Herdr (the terminal on Omarchy: Rex has no Linux client yet). Not in pacman or the AUR; the
+# official installer puts it in ~/.local/share/herdr-app + ~/.local/bin (no sudo), sets up
+# herdr-core (hc), and the app updates itself from then on.
+__install_herdr_app() {
+  if [[ -x "$HOME/.local/bin/herdr-app" ]]; then
+    __ok "Herdr app already installed"
+    return 0
+  fi
+  __info "Installing the Herdr app..."
+  if curl -fsSL https://releases.herdr.dev/app/install.sh | sh; then
+    __ok "Herdr app installed"
+  else
+    __err "Herdr app install failed"
+    return 1
   fi
 }
 
@@ -538,6 +557,8 @@ cmd_init() {
   if __is_linux; then
     __header "Pacman packages"
     __install_pacman || return 1
+    __header "Herdr app"
+    __install_herdr_app || __warn "Herdr app step failed"
   fi
 
   __header "Stow dotfiles"
@@ -663,6 +684,20 @@ cmd_doctor() {
     else
       doctor_warn "Rex not found  (install the Rex app)"
     fi
+  else
+    # No Rex client for Linux yet (server only): Herdr is the terminal on Omarchy.
+    if [[ -x "$HOME/.local/bin/herdr-app" ]]; then
+      __ok "Herdr app"
+    else
+      doctor_warn "Herdr app not found  (run: curl -fsSL https://releases.herdr.dev/app/install.sh | sh)"
+    fi
+    for path in "$HOME/.config/herdr-app/keys.json" "$HOME/.config/herdr-app/settings.json"; do
+      if __is_managed_link "$path"; then
+        __ok "managed: herdr-app/$(basename "$path")"
+      else
+        doctor_warn "not symlinked: $path  (Herdr rewrites it if it goes missing; quit Herdr, delete it, run: pow stow)"
+      fi
+    done
   fi
 
   if __shell_is_zsh; then

@@ -7,7 +7,7 @@ Personal developer environment for macOS and Omarchy (Arch Linux).
 | Category | Tool |
 |---|---|
 | Shell | Zsh + Starship |
-| Terminal + multiplexer | Rex (macOS) |
+| Terminal + multiplexer | Rex (macOS) · Herdr app (Omarchy) |
 | Editor | Neovim (built-ins + vim.pack) |
 | Window manager | AeroSpace (macOS) · Hyprland (Omarchy) |
 | File tools | fzf, fd, bat, lsd, ripgrep, zoxide |
@@ -127,6 +127,35 @@ preferences. `home-mac/.config/rex/settings.sh` writes them, Nightfox included
 Inside Rex, pi gets a `shell_job` tool (`home/.pi/agent/extensions/rex-shell.ts`) that runs
 slow commands (tests, builds, servers) in their own Rex pane and reports the result back.
 
+## Herdr (Omarchy)
+
+Rex runs on Linux only as a server (its Linux client isn't public yet), so on Omarchy the terminal is the
+[Herdr app](https://herdr.dev), set up to work like Rex: no sidebar, the tab bar and status line at the bottom,
+and the same keys. `pow init` installs it (official installer, `~/.local/bin`, no sudo); it updates itself.
+
+| Key | Action |
+|---|---|
+| `SUPER+RETURN` | Focus Herdr, or start it (workspace 6) |
+| `Ctrl-b` then `c` / `n` / `p` / `1`–`9` / `,` / `&` | New / next / previous / go to / rename / close tab |
+| `Ctrl-b` then `s` / `w` / `(` / `)` / `$` | Session picker / previous / next / rename session |
+| `Ctrl-b` then `v` / `-` / `x` / `z` | Split right / down, close pane, zoom |
+| `Ctrl-b` then `b` / `e` / `f` / `g` | Sidebar / files / git changes / new worktree session |
+| `Ctrl-b` then `[` / `?` | Find / command palette (`Ctrl-b Ctrl-b` sends `Ctrl-b`) |
+| `Ctrl-h/j/k/l` | Move between panes, through nvim windows (`nvim/lua/herdr.lua`) |
+| `Ctrl-Space` | Sessionizer: a project as a session with `nvim`, `pi` and `shell` tabs |
+| `SUPER+C` / `SUPER+V` | Copy / paste (Herdr is tagged as a terminal for Omarchy) |
+
+Layout and mods live in `home/.config/herdr-app/` (layout `mine`); keys and settings are per platform
+(`home-linux/` for Omarchy, `home-mac/` keeps the macOS `cmd` keymap). Herdr reloads them live, and rewrites
+`keys.json`/`settings.json` with defaults if they go missing, so `pow stow` never unlinks first.
+
+`Ctrl-b Ctrl-b` and `Ctrl-h/j/k/l` reach nvim over its RPC socket and tmux through `tmux switch-client`.
+Other programs get the key through `hc keys`, which herdr-core holds while you have an unfinished line in that
+terminal (up to a few seconds after your last key), as it does for agents.
+
+Ghostty (`home-linux/.config/ghostty/`) stays Omarchy's `xdg-terminal-exec` terminal for its TUIs, and the herdr
+TUI config is in `home-linux/.config/herdr/`.
+
 ## Omarchy
 
 Hyprland uses Omarchy's Lua config. `hyprland.lua` loads Omarchy's defaults first, then the files in
@@ -170,8 +199,8 @@ after every boot and Omarchy update, and send a desktop notification if anything
 │   ├── pacman          # Arch/Omarchy extra packages + nvim language tools
 │   └── pi              # pi extensions (all platforms)
 ├── home/               # stowed to ~ on all platforms (zsh, nvim, rex, git, k9s, bat, lsd, starship, pi, scripts)
-├── home-mac/           # stowed to ~ on macOS only (AeroSpace, Rex app settings, brew zsh module, 1Password mac signing)
-├── home-linux/         # stowed to ~ on Omarchy only (Hyprland, Omarchy hooks, 1Password linux signing)
+├── home-mac/           # stowed to ~ on macOS only (AeroSpace, Rex app settings, Herdr mac keys, brew zsh module, 1Password mac signing)
+├── home-linux/         # stowed to ~ on Omarchy only (Hyprland, Omarchy hooks, Herdr keys/settings, Ghostty, 1Password linux signing)
 ├── omarchy/themes/     # Omarchy themes, symlinked as whole directories (not stowed)
 └── .github/workflows/  # gitleaks secret scan on PRs and pushes to main
 ```

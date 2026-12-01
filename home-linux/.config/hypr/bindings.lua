@@ -31,3 +31,19 @@ for workspace, key in ipairs(workspace_keys) do
   o.bind("ALT + " .. key, "Workspace " .. ws, hl.dsp.focus({ workspace = ws }))
   o.bind("ALT + SHIFT + " .. key, "Move to workspace " .. ws, hl.dsp.window.move({ workspace = ws }))
 end
+
+-- ── Terminal: Herdr (SUPER + RETURN) ────────────────────────────────────────
+-- One window, like Rex on macOS: focus it if it's open, else start it. New sessions and
+-- tabs are made inside it (Ctrl-Space, Ctrl-B c). Omarchy's own terminal launches (TUIs,
+-- "open in terminal") still use xdg-terminal-exec.
+local function herdr()
+  for _, window in ipairs(hl.get_windows()) do
+    if window.class == "herdr-app" then
+      hl.dispatch(hl.dsp.focus({ window = "address:" .. window.address }))
+      return
+    end
+  end
+  hl.exec_cmd("uwsm-app -- " .. os.getenv("HOME") .. "/.local/bin/herdr-app")
+end
+o.bind_commands[herdr] = "herdr-app"
+o.rebind("SUPER + RETURN", "Terminal (Herdr)", herdr)

@@ -7,3 +7,8 @@ home/.config/zsh/work/tails.zsh
 
 # macOS
 .DS_Store
+
+# Typings herdr-app writes into mod folders (herdr-app check); regenerated, never commit
+home/.config/herdr-app/mods/*/gpui-kit.d.ts
+home/.config/herdr-app/mods/*/herdr.d.ts
+home/.config/herdr-app/mods/*/jsconfig.json
