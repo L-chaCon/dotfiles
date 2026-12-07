@@ -31,9 +31,11 @@ readonly GIT_PROFILES=(chacon work)
 # which the Homebrew installer sets up.
 readonly NVIM_TOOLS=(tree-sitter rg fd jq go gopls gofumpt goimports dlv pyright ruff
   lua-language-server stylua shfmt vscode-json-language-server rust-analyzer clangd)
-# Private ai_docs library used by the recall-docs / archive-docs pi skills.
+# Private alejandria repo: the ai_docs library plus the kickoff / recall-docs / archive-docs pi skills. Always cloned to ~/.ai_docs.
 readonly AI_DOCS_DIR="$HOME/.ai_docs"
-readonly AI_DOCS_REPO='git@github.com:L-chaCon/ai_docs.git'
+readonly AI_DOCS_REPO='git@github.com:L-chaCon/alejandria.git'
+# pi discovers skills recursively under ~/.pi/agent/skills and follows symlinked dirs.
+readonly AI_DOCS_SKILLS_LINK="$HOME/.pi/agent/skills/alejandria"
 readonly ZSH_CORE_PATH='$HOME/.config/zsh/core.zsh'
 readonly ZSHRC_MANAGED_START='### MANAGED BY DOTFILES START (DO NOT EDIT)'
 readonly ZSHRC_MANAGED_END='### MANAGED BY DOTFILES END (DO NOT EDIT)'
@@ -272,6 +274,17 @@ __linux_drift() {
   done
 }
 
+# The kickoff / recall-docs / archive-docs skills live in alejandria, not here.
+# One whole-directory link exposes them all to pi (both accounts share this dir).
+__link_ai_docs_skills() {
+  if [[ ! -d "$AI_DOCS_DIR/skills" ]]; then
+    __warn "No $AI_DOCS_DIR/skills — alejandria skills not linked (run: pow init)"
+    return 0
+  fi
+  mkdir -p "$(dirname "$AI_DOCS_SKILLS_LINK")"
+  ln -sfn "$AI_DOCS_DIR/skills" "$AI_DOCS_SKILLS_LINK"
+}
+
 __stow_dotfiles() {
   if ! __cmd stow; then
     __err "stow not found"
@@ -290,6 +303,8 @@ __stow_dotfiles() {
     __restow_pkg home-linux || return 1
     __link_omarchy_themes || return 1
   fi
+
+  __link_ai_docs_skills || return 1
 
   __ensure_zshrc || return 1
 
@@ -694,10 +709,15 @@ cmd_doctor() {
   if [[ -d "$AI_DOCS_DIR/.git" ]]; then
     local ai_docs_remote
     ai_docs_remote="$(git -C "$AI_DOCS_DIR" remote get-url origin 2>/dev/null || true)"
-    if [[ "$ai_docs_remote" == *L-chaCon/ai_docs* ]]; then
+    if [[ "$ai_docs_remote" == *L-chaCon/alejandria* ]]; then
       __ok "ai_docs: $AI_DOCS_DIR"
     else
       doctor_warn "ai_docs origin is '${ai_docs_remote:-none}', expected $AI_DOCS_REPO"
+    fi
+    if [[ "$(readlink "$AI_DOCS_SKILLS_LINK" 2>/dev/null)" == "$AI_DOCS_DIR/skills" ]]; then
+      __ok "alejandria skills: $AI_DOCS_SKILLS_LINK"
+    else
+      doctor_warn "alejandria skills not linked at $AI_DOCS_SKILLS_LINK  (run: pow stow)"
     fi
   elif [[ -e "$AI_DOCS_DIR" ]]; then
     doctor_issue "$AI_DOCS_DIR exists but is not a git repo"
