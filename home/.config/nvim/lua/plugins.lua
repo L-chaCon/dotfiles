@@ -47,6 +47,14 @@ require("nightfox").setup({
       search = true,
     },
   },
+  groups = {
+    all = {
+      -- Vim's regex syntax (used where there's no treesitter parser, e.g. objcpp / .mm)
+      -- paints TODO/FIXME/XXX with Todo, which has a background. Leave keyword colors
+      -- to todo-comments instead.
+      Todo = { link = "Comment" },
+    },
+  },
 })
 vim.cmd.colorscheme("nightfox")
 
@@ -271,7 +279,23 @@ require("lualine").setup({
 -- Breadcrumbs (attaches itself; <leader>; to pick a segment)
 require("dropbar").setup({})
 
-require("todo-comments").setup({})
+-- Casey style: `// TODO(name): text` (the "(name)" is optional). Only the keyword
+-- is colored; the rest keeps the comment color.
+require("todo-comments").setup({
+  keywords = {
+    TODO = { color = "error" }, -- red; icon and the other keywords keep their defaults
+  },
+  gui_style = { fg = "BOLD" }, -- keywords in bold, font color only (keyword = "fg")
+  highlight = {
+    keyword = "fg",
+    after = "",
+    -- vim regex, very magic: %( ) is a non-capturing group, \( \) are literal parens
+    pattern = [[.*<(KEYWORDS)%(\([^)]*\))?:]],
+  },
+  search = {
+    pattern = [[\b(KEYWORDS)(\([^)]*\))?:]], -- ripgrep regex, for the picker and ]t / [t
+  },
+})
 
 -- Oil: directories as editable buffers, Emacs dired style --------------------
 -- `nvim .`, `:e dir/` and `-` open oil. Edit lines and :w to rename, create,

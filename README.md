@@ -67,11 +67,13 @@ pow git chacon      # switch to personal identity
 pow git work        # switch to work identity
 ```
 
-## ai_docs
+## alejandria (ai_docs)
 
-`pow init` clones the private [`L-chaCon/ai_docs`](https://github.com/L-chaCon/ai_docs) repo to `~/.ai_docs` over SSH
-(through the 1Password agent, so do the 1Password step first). It's the library the `recall-docs` and `archive-docs`
-pi skills read and write. If it's already there, init leaves it alone; `pow doctor` reports it missing. `pow update` pulls it
+`pow init` clones the private [`L-chaCon/alejandria`](https://github.com/L-chaCon/alejandria) repo to `~/.ai_docs` over SSH
+(through the 1Password agent, so do the 1Password step first). It holds the ai_docs library and the pi skills that work
+with it (`kickoff`, `recall-docs`, `archive-docs`). `pow stow` (also run by `init`/`update`) links
+`~/.pi/agent/skills/alejandria → ~/.ai_docs/skills` so pi loads them. If the repo is already there, init leaves it alone; `pow doctor`
+reports it missing and checks the skills link. `pow update` pulls it
 (fast-forward only), and skips it with a reminder to commit first if it has uncommitted changes.
 
 ## Zsh model
