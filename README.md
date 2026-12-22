@@ -19,10 +19,11 @@ Personal developer environment for macOS and Omarchy (Arch Linux).
 
 ## Bootstrap — macOS
 
-**Manual step first (one time):**
-1. Install [1Password](https://1password.com) and sign in
-2. **Settings → Developer** → enable **Use the SSH agent**
-3. Confirm your SSH key is in your 1Password vault
+**Manual step first (one time per machine):** copy your SSH keys out of 1Password into `~/.ssh`.
+After this, SSH and commit signing use only these local files; 1Password doesn't need to be running or reachable.
+1. In 1Password, open each SSH key item → **⋯ → Download / Export private key**, OpenSSH format
+2. Save personal as `~/.ssh/chacon_github` and work as `~/.ssh/work_github`
+3. `chmod 600 ~/.ssh/chacon_github ~/.ssh/work_github` (`pow doctor` checks both)
 
 ```bash
 git clone https://github.com/L-chaCon/dotfiles.git ~/.dotfiles
@@ -30,22 +31,24 @@ cd ~/.dotfiles
 ./pow init          # installs Homebrew, clones ai_docs, installs packages, stows configs, inserts a managed block into ~/.zshrc
 ./pow link          # makes `pow` available from anywhere
 # restart terminal
-pow git chacon      # set git identity (or: pow git work)
+# then, inside each repo, once: pow git chacon  (or: pow git work)
 ```
 
 ## Bootstrap — Omarchy
 
-**Manual step first (one time):**
-1. Open 1Password → **Settings → Developer** → enable **Use the SSH agent**
-2. Confirm your SSH key is in your 1Password vault
+**Manual step first (one time per machine):** copy your SSH keys out of 1Password into `~/.ssh`.
+After this, SSH and commit signing use only these local files; 1Password doesn't need to be running or reachable.
+1. In 1Password, open each SSH key item → **⋯ → Download / Export private key**, OpenSSH format
+2. Save personal as `~/.ssh/chacon_github` and work as `~/.ssh/work_github`
+3. `chmod 600 ~/.ssh/chacon_github ~/.ssh/work_github` (`pow doctor` checks both)
 
 ```bash
-git clone git@github.com:L-chaCon/dotfiles.git ~/.dotfiles
+git clone https://github.com/L-chaCon/dotfiles.git ~/.dotfiles
 cd ~/.dotfiles
 ./pow init          # clones ai_docs, installs packages/pacman, stows configs, links Omarchy themes, inserts a managed block into ~/.zshrc
 ./pow link          # makes `pow` available from anywhere (the Omarchy hooks call ~/.local/bin/pow)
 # log out and back in if pow changed your login shell
-pow git chacon
+# then, inside each repo, once: pow git chacon  (or: pow git work)
 omarchy theme set nightfox
 ```
 
@@ -61,16 +64,38 @@ pow check           # Omarchy only: detect configs Omarchy reset or unlinked
 pow repair          # Omarchy only: restore reset configs from git, restow, reload Hyprland
 pow unlink          # remove pow from ~/.local/bin
 pow edit            # open the dotfiles repo in $EDITOR
-pow git list        # list git profiles
-pow git current     # show active profile
-pow git chacon      # switch to personal identity
-pow git work        # switch to work identity
+pow git             # show this repo's git identity, remote and SSH key
+pow git chacon      # set this repo to the personal identity
+pow git work        # set this repo to the work identity
+pow git reset       # remove this repo's identity
 ```
+
+### Git identity: set once per repo
+
+`home/.gitconfig` is the only git config file and holds general settings only, no identity. Run `pow git chacon`
+or `pow git work` once inside a repo (again only if the repo changes owner). It writes into that repo's
+`.git/config`:
+
+- name, email, GitHub username and the SSH signing key (the identities are defined in `pow`);
+- `user.signingkey = ~/.ssh/<profile>_github` and `gpg.ssh.program = ssh-keygen`, so commits are signed with the
+  local private key;
+- `core.sshCommand` with `-i ~/.ssh/<profile>_github -o IdentitiesOnly=yes -o IdentityAgent=none`, so SSH offers
+  GitHub only that profile's key, straight from the file, with no agent involved.
+
+The signing key is also the GitHub SSH key. `pow git` refuses to run if `~/.ssh/<profile>_github` is missing, isn't
+mode 600, or isn't the profile's key; it also writes the matching `.pub` (commented with the profile's email).
+
+`~/.gitconfig` sets `user.useConfigOnly = true`, so committing in a repo you haven't set up fails with
+"Please tell me who you are" instead of using the wrong account.
+
+Cloning happens before a repo can be set up. Public repos clone fine over HTTPS; for a private repo, pass the key once:
+`git clone -c core.sshCommand="ssh -i ~/.ssh/chacon_github -o IdentitiesOnly=yes -o IdentityAgent=none" <url>`,
+then `pow git chacon` (use `work_github` / `pow git work` for work repos).
 
 ## alejandria (ai_docs)
 
 `pow init` clones the private [`L-chaCon/alejandria`](https://github.com/L-chaCon/alejandria) repo to `~/.ai_docs` over SSH
-(through the 1Password agent, so do the 1Password step first). It holds the ai_docs library and the pi skills that work
+(with `~/.ssh/chacon_github`, so do the key step first). It holds the ai_docs library and the pi skills that work
 with it (`kickoff`, `recall-docs`, `archive-docs`). `pow stow` (also run by `init`/`update`) links
 `~/.pi/agent/skills/alejandria → ~/.ai_docs/skills` so pi loads them. If the repo is already there, init leaves it alone; `pow doctor`
 reports it missing and checks the skills link. `pow update` pulls it
@@ -172,8 +197,8 @@ after every boot and Omarchy update, and send a desktop notification if anything
 │   ├── pacman          # Arch/Omarchy extra packages + nvim language tools
 │   └── pi              # pi extensions (all platforms)
 ├── home/               # stowed to ~ on all platforms (zsh, nvim, rex, git, k9s, bat, lsd, starship, pi, scripts)
-├── home-mac/           # stowed to ~ on macOS only (AeroSpace, Rex app settings, brew zsh module, 1Password mac signing)
-├── home-linux/         # stowed to ~ on Omarchy only (Hyprland, Omarchy hooks, 1Password linux signing)
+├── home-mac/           # stowed to ~ on macOS only (AeroSpace, Rex app settings, brew zsh module)
+├── home-linux/         # stowed to ~ on Omarchy only (Hyprland, Omarchy hooks)
 ├── omarchy/themes/     # Omarchy themes, symlinked as whole directories (not stowed)
 └── .github/workflows/  # gitleaks secret scan on PRs and pushes to main
 ```

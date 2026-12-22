@@ -59,11 +59,8 @@
 [url "ssh://git@github.com/"]
     insteadOf = https://github.com/
 
-# Platform-specific signing program (op-ssh-sign path differs per OS).
-# Stowed from home-mac/ or home-linux/ — silently ignored if missing.
-[include]
-    path = ~/.gitconfig.platform
-
-# Active identity: pow git chacon  OR  pow git work
-[include]
-    path = ~/.gitconfig.active
+# No identity here. Run `pow git chacon` or `pow git work` once inside each repo: it writes
+# name, email, signing key, SSH key and the op-ssh-sign path into that repo's .git/config.
+# useConfigOnly makes git refuse to commit in a repo that hasn't been set up, instead of guessing.
+[user]
+    useConfigOnly = true

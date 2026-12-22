@@ -25,7 +25,6 @@ __resolve_script_dir() {
 
 readonly DOTFILES_DIR="$(__resolve_script_dir)"
 readonly PACKAGES_DIR="$DOTFILES_DIR/packages"
-readonly GIT_PROFILES=(chacon work)
 # Binaries the nvim config expects on PATH (installed via packages/Brewfile on
 # macOS, packages/pacman on Linux). On macOS clangd comes from the Xcode CLT,
 # which the Homebrew installer sets up.
@@ -333,18 +332,8 @@ __install_zsh_plugins() {
   fi
 }
 
-# Prints the first usable 1Password SSH agent socket. Needed on a fresh machine,
-# where neither core.zsh (SSH_AUTH_SOCK) nor ~/.ssh/config is in place yet.
-__ssh_agent_sock() {
-  local sock
-  for sock in \
-    "${SSH_AUTH_SOCK:-}" \
-    "$HOME/.1password/agent.sock" \
-    "$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"; do
-    [[ -n "$sock" && -S "$sock" ]] && echo "$sock" && return 0
-  done
-  return 1
-}
+# ai_docs is a personal (chacon) repo; reach it with the local chacon key, no agent.
+readonly AI_DOCS_SSH="ssh -i $HOME/.ssh/chacon_github -o IdentitiesOnly=yes -o IdentityAgent=none"
 
 __clone_ai_docs() {
   if [[ -d "$AI_DOCS_DIR/.git" ]]; then
@@ -357,19 +346,17 @@ __clone_ai_docs() {
     return 1
   fi
 
-  local sock
-  sock="$(__ssh_agent_sock)" ||
-    __warn "No 1Password SSH agent socket found — clone will probably fail"
+  [[ -f "$HOME/.ssh/chacon_github" ]] ||
+    __warn "~/.ssh/chacon_github missing — clone will probably fail (copy it from 1Password)"
 
   __info "Cloning $AI_DOCS_REPO → $AI_DOCS_DIR..."
-  if SSH_AUTH_SOCK="${sock:-${SSH_AUTH_SOCK:-}}" \
-    GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new" \
+  if GIT_SSH_COMMAND="$AI_DOCS_SSH -o StrictHostKeyChecking=accept-new" \
     git clone "$AI_DOCS_REPO" "$AI_DOCS_DIR"; then
     __ok "ai_docs cloned"
     return 0
   fi
 
-  __err "ai_docs clone failed — check 1Password SSH agent, then run: pow init"
+  __err "ai_docs clone failed — check ~/.ssh/chacon_github (pow doctor), then run: pow init"
   return 1
 }
 
@@ -384,9 +371,7 @@ __update_ai_docs() {
     return 1
   fi
 
-  local sock
-  sock="$(__ssh_agent_sock)" || true
-  if SSH_AUTH_SOCK="${sock:-${SSH_AUTH_SOCK:-}}" git -C "$AI_DOCS_DIR" pull --ff-only; then
+  if GIT_SSH_COMMAND="$AI_DOCS_SSH" git -C "$AI_DOCS_DIR" pull --ff-only; then
     __ok "ai_docs updated"
     return 0
   fi
@@ -483,35 +468,134 @@ __install_font() {
   return 1
 }
 
-__check_op_signer() {
-  local signer
-  if __is_mac; then
-    signer="/Applications/1Password.app/Contents/MacOS/op-ssh-sign"
-  else
-    signer="/opt/1Password/op-ssh-sign"
-  fi
-  [[ -x "$signer" ]] || __warn "op-ssh-sign not found at $signer — commit signing may fail"
+# ── Git identity ────────────────────────────────────────────────────────────────
+# ~/.gitconfig holds only general settings and has no identity; it sets
+# user.useConfigOnly, so a repo nobody has set up refuses to commit instead of
+# guessing. `pow git chacon|work`, run inside a repo, writes the identity straight
+# into that repo's .git/config. The identities live here and nowhere else.
+#
+# The signing key is also the GitHub SSH key. Keys are local files: the private key
+# lives at ~/.ssh/<profile>_github (copied once from 1Password when setting up a
+# machine) and is used directly for both SSH and signing. No SSH agent is involved:
+# core.sshCommand sets IdentityAgent=none and signing runs through ssh-keygen.
+readonly GIT_PROFILES=(chacon work)
+readonly GIT_NAME='Octavio Montt'
+readonly GIT_KEYS=(user.name user.email user.username user.signingkey core.sshCommand gpg.ssh.program)
+
+# Prints "email username signingkey" for a profile.
+__git_profile_data() {
+  case "$1" in
+    chacon) echo 'montt.octavio@gmail.com L-chaCon ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBKTkkbJplGxUThA0v+JNgRLXUqOPs9Awol9nSM5N6HN' ;;
+    work) echo 'octavio.montt@tails.com octavio-tails ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHjx+UsDkstiQx7O59Sg+1+nfDT8oUeVJ/8fHcyHkVZ6' ;;
+    *) return 1 ;;
+  esac
 }
 
-__git_active_profile() {
-  local active="$HOME/.gitconfig.active"
-  [[ ! -e "$active" ]] && echo "none" && return 1
-  basename "$(readlink "$active" 2>/dev/null || echo "$active")" | sed 's/^\.gitconfig\.//'
+__file_mode() {
+  if __is_mac; then stat -f %Lp "$1"; else stat -c %a "$1"; fi
+}
+
+# Checks that ~/.ssh/<profile>_github is a usable private key for the profile:
+# present, mode 600, and matching the profile's public key. Prints the problem to
+# stderr and returns 1 if not. A passphrase-protected key can't be checked without
+# prompting, so it only gets a warning.
+__git_key_check() {
+  local profile="$1" data email username key priv mode derived
+  data="$(__git_profile_data "$profile")" || return 1
+  read -r email username key <<<"$data"
+  priv="$HOME/.ssh/${profile}_github"
+
+  if [[ ! -f "$priv" ]]; then
+    __err "~/.ssh/${profile}_github missing (private key)"
+    return 1
+  fi
+  mode="$(__file_mode "$priv")"
+  if [[ "$mode" != "600" && "$mode" != "400" ]]; then
+    __err "~/.ssh/${profile}_github has mode $mode, ssh needs 600: chmod 600 ~/.ssh/${profile}_github"
+    return 1
+  fi
+  if derived="$(ssh-keygen -y -P '' -f "$priv" 2>/dev/null)"; then
+    if [[ "$(awk '{print $1, $2}' <<<"$derived")" != "$key" ]]; then
+      __err "~/.ssh/${profile}_github is not the $profile key (public key doesn't match)"
+      return 1
+    fi
+  else
+    __warn "~/.ssh/${profile}_github has a passphrase (or is unreadable) — skipped key match check"
+  fi
+  return 0
+}
+
+__in_git_repo() { git rev-parse --git-dir >/dev/null 2>&1; }
+
+# Prints the profile set in the current repo (matched by email), or nothing.
+__git_repo_profile() {
+  local email profile
+  email="$(git config --local user.email 2>/dev/null || true)"
+  [[ -n "$email" ]] || return 0
+  for profile in "${GIT_PROFILES[@]}"; do
+    [[ "$(__git_profile_data "$profile" | awk '{print $1}')" == "$email" ]] && echo "$profile" && return 0
+  done
+  echo "custom ($email)"
+}
+
+__git_show_repo() {
+  local profile
+  profile="$(__git_repo_profile)"
+  echo "  repo:     $(git rev-parse --show-toplevel)"
+  echo "  remote:   $(git remote get-url origin 2>/dev/null || echo '(none)')"
+  if [[ -z "$profile" ]]; then
+    __warn "No identity set — commits are blocked. Run: pow git chacon  or  pow git work"
+    return 1
+  fi
+  echo "  profile:  $profile"
+  echo "  email:    $(git config user.email 2>/dev/null || true)"
+  echo "  username: $(git config user.username 2>/dev/null || true)"
+  echo "  ssh:      $(git config core.sshCommand 2>/dev/null || true)"
 }
 
 __set_git_profile() {
-  local profile="$1" target="$HOME/.gitconfig.$1"
-  [[ -f "$target" ]] || {
-    __err "Profile file not found: $target (run pow stow first)"
+  local profile="$1" data email username key pub
+  data="$(__git_profile_data "$profile")" || {
+    __err "Unknown profile: $profile"
+    return 1
+  }
+  __in_git_repo || {
+    __err "Not inside a git repo — cd into the repo first"
+    return 1
+  }
+  read -r email username key <<<"$data"
+
+  __git_key_check "$profile" || {
+    __info "Copy the private key from 1Password, then rerun: pow git $profile"
+    __info "  1Password → SSH key item → ⋯ → Download / Export private key (OpenSSH format)"
+    __info "  save it as ~/.ssh/${profile}_github and run: chmod 600 ~/.ssh/${profile}_github"
     return 1
   }
 
-  ln -sf "$target" "$HOME/.gitconfig.active"
-  __ok "Git profile → $profile"
-  echo "  name:     $(git config --file "$target" user.name 2>/dev/null || true)"
-  echo "  email:    $(git config --file "$target" user.email 2>/dev/null || true)"
-  echo "  username: $(git config --file "$target" user.username 2>/dev/null || true)"
-  __check_op_signer
+  pub="$HOME/.ssh/${profile}_github.pub"
+  if [[ ! -f "$pub" ]] || [[ "$(cat "$pub")" != "$key $email" ]]; then
+    echo "$key $email" >"$pub" && chmod 644 "$pub"
+    __ok "Wrote $pub"
+  fi
+
+  git config --local user.name "$GIT_NAME"
+  git config --local user.email "$email"
+  git config --local user.username "$username"
+  git config --local user.signingkey "~/.ssh/${profile}_github"
+  git config --local core.sshCommand "ssh -i ~/.ssh/${profile}_github -o IdentitiesOnly=yes -o IdentityAgent=none"
+  git config --local gpg.ssh.program ssh-keygen
+  __ok "This repo now uses: $profile"
+  __git_show_repo
+}
+
+__unset_git_profile() {
+  local k
+  __in_git_repo || {
+    __err "Not inside a git repo — cd into the repo first"
+    return 1
+  }
+  for k in "${GIT_KEYS[@]}"; do git config --local --unset-all "$k" 2>/dev/null || true; done
+  __ok "Removed the git identity from this repo"
 }
 
 cmd_init() {
@@ -691,20 +775,25 @@ cmd_doctor() {
   [[ -d "$HOME/.zsh/plugins/zsh-syntax-highlighting" ]] &&
     __ok "zsh-syntax-highlighting" || doctor_warn "zsh-syntax-highlighting missing"
 
-  if [[ -S "$HOME/.1password/agent.sock" ]]; then
-    __ok "1Password SSH agent socket present"
-  else
-    doctor_warn "1Password SSH agent socket missing (~/.1password/agent.sock)"
-    __info "Fix: 1Password → Settings → Developer → Use the SSH agent"
-  fi
-
   local profile
-  profile="$(__git_active_profile 2>/dev/null || echo none)"
-  if [[ "$profile" != "none" ]]; then
-    __ok "Git profile: $profile"
+  for profile in "${GIT_PROFILES[@]}"; do
+    if __git_key_check "$profile" >/dev/null 2>&1; then
+      __ok "git $profile SSH key: ~/.ssh/${profile}_github"
+    else
+      doctor_warn "git $profile SSH key not usable: $(__git_key_check "$profile" 2>&1 | tail -1)"
+      __info "Fix: copy it from 1Password to ~/.ssh/${profile}_github and chmod 600 it"
+    fi
+  done
+  if [[ "$(git config --global user.useConfigOnly 2>/dev/null)" == "true" ]] &&
+    [[ -z "$(git config --global user.email 2>/dev/null)" ]]; then
+    __ok "git identity is per repo (pow git chacon|work)"
   else
-    doctor_warn "No git profile set — run: pow git chacon"
+    doctor_warn "a global git identity is set — set it per repo with pow git chacon|work"
   fi
+  local old
+  for old in "$HOME"/.gitconfig.*; do
+    [[ -e "$old" || -L "$old" ]] && doctor_warn "old git profile file is unused — remove it: rm $old"
+  done
 
   if [[ -d "$AI_DOCS_DIR/.git" ]]; then
     local ai_docs_remote
@@ -841,27 +930,27 @@ cmd_edit() {
 }
 
 cmd_git() {
-  local sub="${1:-help}"
+  local sub="${1:-current}"
   shift || true
   case "$sub" in
-    list)
-      local active
-      active="$(__git_active_profile 2>/dev/null || echo none)"
-      for profile in "${GIT_PROFILES[@]}"; do
-        [[ "$profile" == "$active" ]] && echo "  * $profile (active)" || echo "    $profile"
-      done
-      ;;
     current)
-      __git_active_profile || {
-        echo "No active profile"
+      __in_git_repo || {
+        __err "Not inside a git repo"
         return 1
       }
+      __git_show_repo
+      ;;
+    list)
+      printf '    %s\n' "${GIT_PROFILES[@]}"
       ;;
     chacon|work)
       __set_git_profile "$sub"
       ;;
+    reset)
+      __unset_git_profile
+      ;;
     *)
-      echo "Usage: pow git list|current|chacon|work"
+      echo "Usage: pow git [current|chacon|work|reset|list]   (run inside a repo)"
       ;;
   esac
 }
@@ -895,7 +984,7 @@ ${BOLD}COMMANDS${RESET}
   link                                 Install pow to ~/.local/bin
   unlink                               Remove pow from ~/.local/bin
   edit                                 Open dotfiles in \$EDITOR
-  git     list|current|chacon|work     Switch git identity profile
+  git     [current|chacon|work|reset]  Show / pin this repo's git identity
 
 ${BOLD}FIRST RUN${RESET}
   cd ~/.dotfiles && ./pow init && ./pow link

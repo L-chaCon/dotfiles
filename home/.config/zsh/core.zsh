@@ -45,9 +45,6 @@ alias -g -- --help="--help 2>&1 | bathelp"
 export PATH="$HOME/.local/bin:$HOME/.local/scripts:$PATH"
 [[ "$(uname)" == "Darwin" ]] && export PATH="$PATH:$HOME/.local/nvim/bin"
 
-# ── 1Password SSH agent ────────────────────────────────────────────────────────
-export SSH_AUTH_SOCK="$HOME/.1password/agent.sock"
-
 # ── Modules ────────────────────────────────────────────────────────────────────
 # Intentionally split into small files: common modules are always loaded,
 # platform modules are conditional, and work modules are opt-in from ~/.zshrc.
