@@ -191,6 +191,12 @@ function attr(tag: string, name: string): string | undefined {
 const allowedDomains = new Set<string>(); // webfetch, per hostname
 let allowAllSearches = false; // websearch permission
 
+// /web-allow-all: skip every prompt for this pi process. Kept on globalThis
+// because subagent sessions load their own copy of this module in-process and
+// have no UI to answer prompts. Never persisted: it ends when pi quits.
+const ALLOW_ALL_KEY = Symbol.for("pi-web:allow-all");
+const webAllowAll = (): boolean => (globalThis as any)[ALLOW_ALL_KEY] === true;
+
 // Search provider state (§9b.2), in-memory per session. Keys are loaded from
 // the environment or the Keychain once the session's provider is decided.
 let sessionExaKey: string | undefined;
@@ -215,7 +221,7 @@ function withDialogLock<T>(fn: () => Promise<T>): Promise<T> {
 
 async function gateFetch(ctx: ExtensionContext, url: string, signal: AbortSignal | undefined): Promise<void> {
 	const domain = new URL(url).hostname;
-	if (allowedDomains.has(domain)) return;
+	if (webAllowAll() || allowedDomains.has(domain)) return;
 	if (!ctx.hasUI) throw new Error("webfetch denied (no interactive UI)");
 	const choice = await ctx.ui.select(
 		`Allow web fetch?\n\n  ${url}`,
@@ -227,7 +233,7 @@ async function gateFetch(ctx: ExtensionContext, url: string, signal: AbortSignal
 }
 
 async function gateSearch(ctx: ExtensionContext, query: string, signal: AbortSignal | undefined): Promise<void> {
-	if (allowAllSearches) return;
+	if (webAllowAll() || allowAllSearches) return;
 	if (!ctx.hasUI) throw new Error("websearch denied (no interactive UI)");
 	const choice = await ctx.ui.select(
 		`Allow web search?\n\n  "${query}"`,
@@ -859,6 +865,21 @@ export default function web(pi: ExtensionAPI) {
 				content: [{ type: "text" as const, text: text || NO_RESULTS }],
 				details,
 			};
+		},
+	});
+
+	pi.registerCommand("web-allow-all", {
+		description: "Allow all webfetch/websearch calls without prompts until pi quits (incl. subagents). '/web-allow-all off' to stop.",
+		handler: async (args, ctx) => {
+			const on = (args ?? "").trim().toLowerCase() !== "off";
+			(globalThis as any)[ALLOW_ALL_KEY] = on;
+			ctx.ui.setStatus?.("web-allow-all", on ? "web: ALLOW ALL (no prompts)" : undefined);
+			ctx.ui.notify(
+				on
+					? "Web: all fetches and searches allowed without prompts until pi quits."
+					: "Web: prompts restored.",
+				on ? "warning" : "info",
+			);
 		},
 	});
 
