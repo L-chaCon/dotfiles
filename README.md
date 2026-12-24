@@ -195,9 +195,10 @@ after every boot and Omarchy update, and send a desktop notification if anything
 │   ├── Brewfile        # macOS packages (brew + casks)
 │   ├── Brewfile.work   # macOS work packages (fill in yourself)
 │   ├── pacman          # Arch/Omarchy extra packages + nvim language tools
+│   ├── aur             # Arch/Omarchy AUR packages, installed with yay (Zen browser)
 │   └── pi              # pi extensions (all platforms)
 ├── home/               # stowed to ~ on all platforms (zsh, nvim, rex, git, k9s, bat, lsd, starship, pi, scripts)
-├── home-mac/           # stowed to ~ on macOS only (AeroSpace, Rex app settings, brew zsh module)
+├── home-mac/           # stowed to ~ on macOS only (AeroSpace, Rex app settings, brew + zen zsh modules, Zen profile launchers)
 ├── home-linux/         # stowed to ~ on Omarchy only (Hyprland, Omarchy hooks)
 ├── omarchy/themes/     # Omarchy themes, symlinked as whole directories (not stowed)
 └── .github/workflows/  # gitleaks secret scan on PRs and pushes to main

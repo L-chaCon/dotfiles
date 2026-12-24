@@ -58,5 +58,9 @@ source "$HOME/.config/zsh/modules/claude.zsh"
   [[ -f "$HOME/.config/zsh/modules/brew.zsh" ]] && \
   source "$HOME/.config/zsh/modules/brew.zsh"
 
+[[ "$(uname)" == "Darwin" ]] && \
+  [[ -f "$HOME/.config/zsh/modules/zen.zsh" ]] && \
+  source "$HOME/.config/zsh/modules/zen.zsh"
+
 # ── Prompt ─────────────────────────────────────────────────────────────────────
 eval "$(starship init zsh)"

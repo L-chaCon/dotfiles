@@ -41,3 +41,4 @@ brew "rust-analyzer"
 # Apps
 cask "nikitabobko/tap/aerospace"
 cask "font-jetbrains-mono-nerd-font"
+cask "zen" # browser; auto-updates itself. Profile launchers: ~/.local/scripts/zen-launchers.sh
