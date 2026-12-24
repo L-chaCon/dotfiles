@@ -177,9 +177,9 @@ automatically-unhide-macos-hidden-apps = true
 [[on-window-detected]]
 if.app-id = 'com.superlogical.rex'
 run = "move-node-to-workspace 6"
-# Browser (Dia)
+# Browser (Zen; all profiles share this bundle id)
 [[on-window-detected]]
-if.app-id = 'company.thebrowser.dia'
+if.app-id = 'app.zen-browser.zen'
 run = "move-node-to-workspace 7"
 
 # --- DEV ---

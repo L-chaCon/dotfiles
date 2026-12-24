@@ -218,6 +218,35 @@ __install_pacman() {
   return 1
 }
 
+# AUR packages (packages/aur) via yay, which Omarchy ships.
+__install_aur() {
+  [[ -f "$PACKAGES_DIR/aur" ]] || return 0
+  if ! __cmd yay; then
+    __warn "yay not found, skipping AUR packages"
+    return 1
+  fi
+
+  local to_install=() line
+  while IFS= read -r line; do
+    [[ -z "$line" || "$line" == \#* ]] && continue
+    pacman -Q "$line" >/dev/null 2>&1 || to_install+=("$line")
+  done < "$PACKAGES_DIR/aur"
+
+  if [[ ${#to_install[@]} -eq 0 ]]; then
+    __ok "All AUR packages already installed"
+    return 0
+  fi
+
+  __info "Installing from AUR: ${to_install[*]}"
+  if yay -S --needed --noconfirm "${to_install[@]}"; then
+    __ok "AUR packages installed"
+    return 0
+  fi
+
+  __err "AUR install failed"
+  return 1
+}
+
 # Omarchy themes are linked as whole directories, not stowed: omarchy-theme-set
 # copies theme files with `cp -r`, which would copy stow's relative per-file
 # symlinks verbatim and leave them dangling.
@@ -637,6 +666,7 @@ cmd_init() {
   if __is_linux; then
     __header "Pacman packages"
     __install_pacman || return 1
+    __install_aur || __warn "AUR step failed"
   fi
 
   __header "Stow dotfiles"
@@ -682,6 +712,10 @@ cmd_update() {
   if __is_linux; then
     sudo pacman -Syu --noconfirm
     __ok "System packages updated"
+    if __cmd yay; then
+      yay -Sua --noconfirm && __ok "AUR packages updated"
+    fi
+    __install_aur || __warn "AUR step failed"
   fi
 
   __stow_dotfiles || return 1
