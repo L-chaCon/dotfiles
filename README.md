@@ -154,6 +154,27 @@ preferences. `home-mac/.config/rex/settings.sh` writes them, Nightfox included
 Inside Rex, pi gets a `shell_job` tool (`home/.pi/agent/extensions/rex-shell.ts`) that runs
 slow commands (tests, builds, servers) in their own Rex pane and reports the result back.
 
+## Zen browser
+
+One Zen profile per account (`work`, `personal`), each signed in to its own Mozilla account for
+Sync. Open them with `zenw` / `zenp`, or the **Zen Work** / **Zen Personal** apps (Raycast,
+Spotlight, Dock). AeroSpace puts Zen on workspace 7.
+
+Shared by every profile, from `home/.config/zen-shared/` (stowed to `~/.config/zen-shared/`):
+
+- `user.js`: settings (Claude chat sidebar, sidebar on the right, no search suggestions, tab
+  behaviour, no prefetching). Zen re-applies it on every start, so change these here, not in
+  Settings.
+- `chrome/userChrome.css`: Nightfox colors for Zen's UI.
+
+`~/.local/scripts/zen-setup.sh` builds the launcher apps and links both files into every profile
+in `profiles.ini` (backing up any real file it replaces). Re-run it after creating a profile, then
+restart Zen.
+
+Not settings, so set up by hand in each profile: workspaces, containers, Essentials, Live Folders,
+Space Routing (incl. "Links from other apps open in Little Zen"), the default search engine, and
+logins.
+
 ## Omarchy
 
 Hyprland uses Omarchy's Lua config. `hyprland.lua` loads Omarchy's defaults first, then the files in
@@ -197,8 +218,8 @@ after every boot and Omarchy update, and send a desktop notification if anything
 │   ├── pacman          # Arch/Omarchy extra packages + nvim language tools
 │   ├── aur             # Arch/Omarchy AUR packages, installed with yay (Zen browser)
 │   └── pi              # pi extensions (all platforms)
-├── home/               # stowed to ~ on all platforms (zsh, nvim, rex, git, k9s, bat, lsd, starship, pi, scripts)
-├── home-mac/           # stowed to ~ on macOS only (AeroSpace, Rex app settings, brew + zen zsh modules, Zen profile launchers)
+├── home/               # stowed to ~ on all platforms (zsh, nvim, rex, git, k9s, bat, lsd, starship, pi, zen, scripts)
+├── home-mac/           # stowed to ~ on macOS only (AeroSpace, Rex app settings, brew + zen zsh modules, zen-setup.sh)
 ├── home-linux/         # stowed to ~ on Omarchy only (Hyprland, Omarchy hooks)
 ├── omarchy/themes/     # Omarchy themes, symlinked as whole directories (not stowed)
 └── .github/workflows/  # gitleaks secret scan on PRs and pushes to main

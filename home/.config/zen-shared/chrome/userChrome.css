@@ -1,0 +1,48 @@
+/* Nightfox for Zen's UI (sidebar, toolbar, URL bar).
+ * Palette: same as the Nightfox themes in dotfiles (nvim, rex, pi, k9s).
+ * Needs toolkit.legacyUserProfileCustomizations.stylesheets = true.
+ * !important beats the per-workspace theme colors Zen sets inline, so every
+ * workspace gets Nightfox; workspace themes no longer change the colors. */
+
+:root {
+  /* bg0 #131a24  bg1 #192330  bg2 #212e3f  bg3 #29394f  bg4 #39506d
+     fg1 #cdcecf  fg3 #71839b  sel0 #2b3b51  sel1 #3c5372  blue #719cd6 */
+  --zen-main-browser-background: #131a24 !important;
+  --zen-main-browser-background-toolbar: #131a24 !important;
+  --zen-primary-color: #719cd6 !important;
+  --toolbox-textcolor: #cdcecf !important;
+  --toolbar-color-scheme: dark !important;
+
+  --zen-colors-primary: #212e3f !important;
+  --zen-colors-secondary: #192330 !important;
+  --zen-colors-tertiary: #131a24 !important;
+  --zen-colors-border: #29394f !important;
+  --zen-colors-hover-bg: #212e3f !important;
+  --zen-colors-input-bg: #192330 !important;
+  --zen-urlbar-background: #192330 !important;
+  --zen-dialog-background: #192330 !important;
+
+  /* Tabs */
+  --tab-selected-bgcolor: #2b3b51 !important;
+  --tab-hover-background-color: #212e3f !important;
+}
+
+/* Zen paints the window background on these two elements (inline vars set by
+ * the workspace theme picker), via ::before/::after layers. Paint them directly. */
+#zen-browser-background,
+#zen-toolbar-background {
+  --zen-main-browser-background: #131a24 !important;
+  --zen-main-browser-background-toolbar: #131a24 !important;
+  --zen-main-browser-background-old: #131a24 !important;
+  --zen-main-browser-background-toolbar-old: #131a24 !important;
+}
+
+.zen-browser-generic-background::before,
+.zen-browser-generic-background::after {
+  background: #131a24 !important;
+}
+
+/* No grain texture on top of the flat color. */
+.zen-browser-generic-background .zen-browser-grain {
+  display: none !important;
+}
